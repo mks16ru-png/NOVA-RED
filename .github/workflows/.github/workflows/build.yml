@@ -1,0 +1,98 @@
+name: NOVA RED - Automatic Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build NOVA RED
+    runs-on: windows-latest
+
+    steps:
+      - name: Download source code
+        uses: actions/checkout@v4
+
+      - name: Compile NOVA RED EXE
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+
+          Write-Host "Starting NOVA RED build..."
+
+          $compiler = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+
+          if (!(Test-Path $compiler)) {
+              throw "Compiler not found"
+          }
+
+          New-Item -ItemType Directory -Force -Path dist
+
+          & $compiler `
+            /nologo `
+            /target:winexe `
+            /optimize+ `
+            /out:dist\NOVA-RED.exe `
+            /reference:System.dll `
+            /reference:System.Core.dll `
+            /reference:System.Drawing.dll `
+            /reference:System.Windows.Forms.dll `
+            /reference:System.Web.Extensions.dll `
+            NovaRed.cs
+
+          if ($LASTEXITCODE -ne 0) {
+              throw "Compilation failed"
+          }
+
+          $hash = (Get-FileHash dist\NOVA-RED.exe -Algorithm SHA256).Hash
+
+          $hash | Set-Content dist\SHA256.txt -Encoding ASCII
+
+          Write-Host "NOVA RED successfully compiled!"
+
+      - name: Upload EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: NOVA-RED
+          path: dist/
+          retention-days: 30
+          if-no-files-found: error
+
+  release:
+    name: Publish NOVA RED
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: windows-latest
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download EXE
+        uses: actions/download-artifact@v4
+        with:
+          name: NOVA-RED
+          path: dist
+
+      - name: Publish update
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create $env:GITHUB_REF_NAME `
+            dist/NOVA-RED.exe `
+            dist/SHA256.txt `
+            --repo $env:GITHUB_REPOSITORY `
+            --title "NOVA RED $env:GITHUB_REF_NAME" `
+            --generate-notes
+
+          if ($LASTEXITCODE -ne 0) {
+              throw "Release failed"
+          }
