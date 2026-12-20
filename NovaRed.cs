@@ -40,7 +40,7 @@ public class NovaRed : Form
     {
         Directory.CreateDirectory(root);
 
-        Text = "NOVA RED EDITION 3.0";
+        Text = "NOVA RED EDITION 4.0";
 
         ClientSize = new Size(1000,630);
 
@@ -339,7 +339,7 @@ public class NovaRed : Form
         };
 
         TXT(
-            "NOVA 3.0",
+            "NOVA 4.0",
             37,565,160,30,10,gray,true
         );
 
@@ -492,7 +492,7 @@ public class NovaRed : Form
         Controls.Add(ram);
 
         Button play = BTN(
-    "ИГРАТЬ",
+    "УСТАНОВИТЬ",
     380,420,450,62,red
 );
 
@@ -574,99 +574,136 @@ status = TXT(
     }
 }
 
-void LaunchMinecraft()
+bool installing = false;
+
+async void LaunchMinecraft()
 {
+    if (installing)
+        return;
+
+    string version = versions.Text;
+    string loader = loaders.Text;
+
+    if (loader != "Vanilla" && loader != "Fabric")
+    {
+        MessageBox.Show(
+            "Пока доступны Vanilla и Fabric.",
+            "NOVA RED 4.0"
+        );
+        return;
+    }
+
+    DialogResult confirm = MessageBox.Show(
+        "Начать установку Minecraft?\n\n" +
+        "Версия: " + version +
+        "\nЗагрузчик: " + loader +
+        "\nОперативная память: " +
+        (ram.Value * 512) + " MB",
+        "NOVA RED 4.0",
+        MessageBoxButtons.YesNo,
+        MessageBoxIcon.Question
+    );
+
+    if (confirm != DialogResult.Yes)
+        return;
+
+    installing = true;
+
+    versions.Enabled = false;
+    loaders.Enabled = false;
+    ram.Enabled = false;
+
     try
     {
-        status.Text = "Поиск Minecraft Launcher...";
+        MinecraftEngine engine = new MinecraftEngine();
+
         status.ForeColor = Color.White;
-        status.Refresh();
+        status.Text = "Подготовка Minecraft...";
 
-        string local = Environment.GetFolderPath(
-            Environment.SpecialFolder.LocalApplicationData
+        var progress = new Progress<string>(
+            message =>
+            {
+                if (!IsDisposed && installing)
+                    status.Text = message;
+            }
         );
 
-        string[] paths = {
-            @"C:\Program Files (x86)\Minecraft Launcher\MinecraftLauncher.exe",
+        string instance =
+            engine.CreateInstance(version, loader);
 
-            @"C:\Program Files\Minecraft Launcher\MinecraftLauncher.exe",
+        string fabric = "";
 
-            Path.Combine(
-                local,
-                @"Programs\Minecraft Launcher\MinecraftLauncher.exe"
-            )
-        };
-
-        foreach (string path in paths)
+        if (loader == "Fabric")
         {
-            if (File.Exists(path))
-            {
-                Process.Start(path);
+            status.Text = "Поиск совместимого Fabric...";
 
-                status.Text = "Minecraft Launcher запущен";
-                status.ForeColor = Color.LightGreen;
-
-                WindowState = FormWindowState.Minimized;
-                return;
-            }
+            fabric = await engine.PrepareFabricAsync(
+                version,
+                progress
+            );
         }
 
-        string appFile = Path.Combine(
-            root,"minecraft-appid.txt"
+        status.Text = "Загрузка игровых файлов...";
+
+        await engine.InstallVanillaAsync(
+            version,
+            progress
         );
 
-        if (File.Exists(appFile))
-        {
-            string appId =
-                File.ReadAllText(appFile).Trim();
+        status.ForeColor = Color.LightGreen;
 
-            if (System.Text.RegularExpressions.Regex.IsMatch(
-                appId,
-                @"^[A-Za-z0-9_.-]+![A-Za-z0-9_.-]+$"))
-            {
-                Process.Start(
-                    "explorer.exe",
-                    @"shell:AppsFolder\" + appId
-                );
+        status.Text = "Базовые файлы Minecraft установлены!";
 
-                status.Text =
-                    "Команда запуска Minecraft отправлена";
-
-                status.ForeColor = Color.LightGreen;
-
-                WindowState = FormWindowState.Minimized;
-
-                return;
-            }
-        }
-
-        status.Text =
-            "Minecraft Launcher не найден";
-
-        status.ForeColor = Color.Orange;
-
-        DialogResult choice = MessageBox.Show(
-            "Minecraft Launcher не установлен или не найден.\n\n" +
-            "Открыть его установку в Microsoft Store?",
-            "NOVA RED 3.0",
-            MessageBoxButtons.YesNo,
+        MessageBox.Show(
+            "Установка завершена!\n\n" +
+            "Minecraft: " + version +
+            "\nЗагрузчик: " + loader +
+            (loader == "Fabric"
+                ? "\nПрофиль Fabric: " + fabric
+                : "") +
+            "\n\nПапка сборки:\n" + instance +
+            "\n\nЗапуск игры пока не подключён.",
+            "NOVA RED 4.0",
+            MessageBoxButtons.OK,
             MessageBoxIcon.Information
         );
-
-        if (choice == DialogResult.Yes)
-            OpenStore();
     }
     catch (Exception ex)
     {
-        status.Text = "Ошибка запуска";
+        status.ForeColor = Color.OrangeRed;
+        status.Text = "Ошибка установки";
+
+        try
+        {
+            Directory.CreateDirectory(
+                Path.Combine(root, "Logs")
+            );
+
+            File.WriteAllText(
+                Path.Combine(root, "Logs", "error.txt"),
+                ex.ToString()
+            );
+        }
+        catch
+        {
+        }
 
         MessageBox.Show(
             ex.Message,
-            "NOVA RED 3.0"
+            "NOVA RED — Ошибка",
+            MessageBoxButtons.OK,
+            MessageBoxIcon.Error
         );
     }
-}
+    finally
+    {
+        installing = false;
 
+        versions.Enabled = true;
+        loaders.Enabled = true;
+        ram.Enabled = true;
+    }
+}
 void SaveProfile()
     {
         try
