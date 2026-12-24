@@ -20,7 +20,7 @@
 
   <ItemGroup>
     <PackageReference Include="CmlLib.Core"
-                      Version="4.*" />
+                  Version="3.3.1" />
   </ItemGroup>
 
 </Project>
