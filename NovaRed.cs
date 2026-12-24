@@ -536,63 +536,43 @@ install.Click += delegate
         "\"" + path + "\""
     );
 };
-Button updates = BTN(
-    "Обновления",
-    15,445,180,48,
-    panel
-);
+ Button updates = BTN(
+            "Обновления",
+            15,445,180,48,
+            panel
+        );
 
-updates.Click += async delegate
-{
-    await NovaUpdater.CheckAsync(true);
-};
+        updates.Click += async delegate
+        {
+            await NovaUpdater.CheckAsync(true);
+        };
 
-Button serverButton = BTN(
-    "Серверы",
-    15,505,180,48,
-    panel
-);
+        Button serverButton = BTN(
+            "Серверы",
+            15,505,180,48,
+            panel
+        );
 
-serverButton.Click += delegate
-{
-    using var window = new NovaServers(root);
+        serverButton.Click += delegate
+        {
+            using var window = new NovaServers(root);
+            window.ShowDialog(this);
+        };
 
-    window.ShowDialog(this);
-};
-
-Shown += async delegate
-{
-    await NovaUpdater.CheckAsync(false);
-};
-    status.Text = "NOVA 3.0 — папка обновлений";
-};
-status = TXT(
-            "Система готова",
+        status = TXT(
+            "NOVA RED 4.1 — Система готова",
             280,550,650,40,
             10,gray,false
         );
 
         status.TextAlign =
             ContentAlignment.MiddleCenter;
-    }
 
-    void OpenStore()
-{
-    try
-    {
-        Process.Start(
-            "ms-windows-store://pdp/?ProductId=9PGW18NPBZV5"
-        );
+        Shown += async delegate
+        {
+            await NovaUpdater.CheckAsync(false);
+        };
     }
-    catch (Exception ex)
-    {
-        MessageBox.Show(
-            ex.Message,
-            "Microsoft Store"
-        );
-    }
-}
-
 bool installing = false;
 
 async void LaunchMinecraft()
