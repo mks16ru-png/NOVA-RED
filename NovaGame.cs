@@ -136,10 +136,6 @@ public sealed class NovaGame
             );
         }
 
-        progress?.Report(
-            "Проверка файлов Minecraft..."
-        );
-
         await engine.InstallVanillaAsync(
             version,
             progress
@@ -168,10 +164,6 @@ public sealed class NovaGame
 
         CMLauncher launcher =
             new CMLauncher(path);
-
-        await launcher.InstallAsync(
-            launchVersion
-        );
 
         MLaunchOption options =
             new MLaunchOption
