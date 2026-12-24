@@ -8,7 +8,7 @@ using System.Text.RegularExpressions;
 
 using CmlLib.Core;
 using CmlLib.Core.Auth;
-using CmlLib.Core.Process;
+
 
 public sealed class NovaGame
 {
@@ -175,11 +175,11 @@ public sealed class NovaGame
                 MSession.CreateOfflineSession("Player")
         };
 
-        var process =
-            await launcher.CreateProcessAsync(
-                launchVersion,
-                options
-            );
+    var process =
+    await launcher.BuildProcessAsync(
+        launchVersion,
+        options
+    );
 
         if (process.StartInfo.ArgumentList.Count > 0)
         {
