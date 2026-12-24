@@ -7,8 +7,6 @@ using System.Threading.Tasks;
 using System.Text.RegularExpressions;
 
 using CmlLib.Core;
-using CmlLib.Core.Auth;
-
 
 public sealed class NovaGame
 {
@@ -22,20 +20,26 @@ public sealed class NovaGame
         engine = new MinecraftEngine();
 
         Directory.CreateDirectory(
-            Path.Combine(engine.Root, "Logs")
+            Path.Combine(
+                engine.Root,
+                "Logs"
+            )
         );
     }
 
-    public async Task<string> InstallFabricAsync(
-        string minecraft,
-        IProgress<string> progress)
+    public async Task<string>
+        InstallFabricAsync(
+            string minecraft,
+            IProgress<string> progress)
     {
         progress?.Report(
             "Получение информации о Fabric..."
         );
 
         string fabric =
-            await engine.GetFabricVersionAsync(minecraft);
+            await engine.GetFabricVersionAsync(
+                minecraft
+            );
 
         if (!Regex.IsMatch(
             fabric,
@@ -47,11 +51,14 @@ public sealed class NovaGame
         }
 
         string url =
-            "https://meta.fabricmc.net/v2/versions/loader/" +
-            minecraft + "/" + fabric + "/profile/json";
+            "https://meta.fabricmc.net/v2/" +
+            "versions/loader/" +
+            minecraft + "/" +
+            fabric +
+            "/profile/json";
 
         progress?.Report(
-            "Загрузка Fabric Loader " + fabric
+            "Загрузка профиля Fabric " + fabric
         );
 
         string json =
@@ -60,55 +67,53 @@ public sealed class NovaGame
         using JsonDocument document =
             JsonDocument.Parse(json);
 
-        string id = document.RootElement
-            .GetProperty("id").GetString();
+        string id =
+            document.RootElement
+            .GetProperty("id")
+            .GetString();
 
-        string parent = document.RootElement
-            .GetProperty("inheritsFrom").GetString();
-
-        if (string.IsNullOrEmpty(id) ||
+        if (string.IsNullOrWhiteSpace(id) ||
             !Regex.IsMatch(
                 id,
-                @"^fabric-loader-[A-Za-z0-9._+-]+$"
-            ))
+                @"^fabric-loader-[A-Za-z0-9._+-]+$"))
         {
             throw new Exception(
                 "Получен некорректный профиль Fabric."
             );
         }
 
-        if (parent != minecraft)
-        {
-            throw new Exception(
-                "Профиль Fabric несовместим с Minecraft."
+        string folder =
+            Path.Combine(
+                engine.GameDirectory,
+                "versions",
+                id
             );
-        }
-
-        string folder = Path.Combine(
-            engine.GameDirectory,
-            "versions",
-            id
-        );
 
         Directory.CreateDirectory(folder);
 
         await File.WriteAllTextAsync(
-            Path.Combine(folder, id + ".json"),
+            Path.Combine(
+                folder,
+                id + ".json"
+            ),
             json
         );
 
         Directory.CreateDirectory(
-            Path.Combine(engine.GameDirectory,"mods")
+            Path.Combine(
+                engine.GameDirectory,
+                "mods"
+            )
         );
 
         progress?.Report(
-            "Профиль Fabric загружен"
+            "Профиль Fabric загружен."
         );
 
         return id;
     }
 
-    public async Task<System.Diagnostics.Process>
+    public async Task<Process>
         StartDemoAsync(
             string version,
             string loader,
@@ -123,7 +128,8 @@ public sealed class NovaGame
             );
         }
 
-        if (memory < 1024 || memory > 12288)
+        if (memory < 1024 ||
+            memory > 12288)
         {
             throw new Exception(
                 "Недопустимое количество памяти."
@@ -139,7 +145,8 @@ public sealed class NovaGame
             progress
         );
 
-        string launchVersion = version;
+        string launchVersion =
+            version;
 
         if (loader == "Fabric")
         {
@@ -151,69 +158,70 @@ public sealed class NovaGame
         }
 
         progress?.Report(
-            "Подготовка среды Java..."
+            "Подготовка запуска..."
         );
 
-        var path = new MinecraftPath(
-            engine.GameDirectory
+        MinecraftPath path =
+            new MinecraftPath(
+                engine.GameDirectory
+            );
+
+        CMLauncher launcher =
+            new CMLauncher(path);
+
+        await launcher.InstallAsync(
+            launchVersion
         );
 
-        var launcher = new MinecraftLauncher(path);
-
-        await launcher.InstallAsync(launchVersion);
+        MLaunchOption options =
+            new MLaunchOption
+            {
+                MaximumRamMb = memory,
+                MinimumRamMb = 1024
+            };
 
         progress?.Report(
             "Создание игрового процесса..."
         );
 
-        var options = new MLaunchOption
-        {
-            MaximumRamMb = memory,
-            MinimumRamMb = 1024,
+        Process process =
+            await launcher.CreateProcessAsync(
+                launchVersion,
+                options
+            );
 
-            Session =
-                MSession.CreateOfflineSession("Player")
-        };
+        process.StartInfo.Arguments +=
+            " --demo";
 
-    var process =
-    await launcher.BuildProcessAsync(
-        launchVersion,
-        options
-    );
+        process.StartInfo.UseShellExecute =
+            false;
 
-        if (process.StartInfo.ArgumentList.Count > 0)
-        {
-            process.StartInfo.ArgumentList.Add("--demo");
-        }
-        else
-        {
-            process.StartInfo.Arguments += " --demo";
-        }
+        process.StartInfo.RedirectStandardOutput =
+            true;
 
-        process.StartInfo.UseShellExecute = false;
+        process.StartInfo.RedirectStandardError =
+            true;
 
-        process.StartInfo.RedirectStandardOutput = true;
+        process.StartInfo.CreateNoWindow =
+            true;
 
-        process.StartInfo.RedirectStandardError = true;
-
-        process.StartInfo.CreateNoWindow = true;
-
-        string logFile = Path.Combine(
-            engine.Root,
-            "Logs",
-            "minecraft.log"
-        );
+        string logFile =
+            Path.Combine(
+                engine.Root,
+                "Logs",
+                "minecraft.log"
+            );
 
         File.WriteAllText(
             logFile,
-            "NOVA RED 4.1\n" +
-            "Minecraft: " + version +
-            "\nLoader: " + loader +
-            "\nMemory: " + memory +
-            "\nMode: Demo\n\n"
+            "NOVA RED 4.1\r\n" +
+            "Minecraft: " + version + "\r\n" +
+            "Loader: " + loader + "\r\n" +
+            "Memory: " + memory + "\r\n\r\n"
         );
 
-        object logLock = new object();
+        object logLock =
+            new object();
 
         void WriteLog(string line)
         {
@@ -226,7 +234,8 @@ public sealed class NovaGame
                 {
                     File.AppendAllText(
                         logFile,
-                        line + Environment.NewLine
+                        line +
+                        Environment.NewLine
                     );
                 }
             }
@@ -236,10 +245,16 @@ public sealed class NovaGame
         }
 
         process.OutputDataReceived +=
-            (sender, e) => WriteLog(e.Data);
+            (sender, e) =>
+            {
+                WriteLog(e.Data);
+            };
 
         process.ErrorDataReceived +=
-            (sender, e) => WriteLog(e.Data);
+            (sender, e) =>
+            {
+                WriteLog(e.Data);
+            };
 
         progress?.Report(
             "Запуск Minecraft..."
