@@ -40,7 +40,7 @@ public class NovaRed : Form
     {
         Directory.CreateDirectory(root);
 
-        Text = "NOVA RED EDITION 4.0";
+        Text = "NOVA RED EDITION 4.1";
 
         ClientSize = new Size(1000,630);
 
@@ -301,7 +301,7 @@ public class NovaRed : Form
         mods.Click += delegate
         {
             string path = Path.Combine(
-                root,"mods",versions.Text
+             root,"Minecraft","mods"
             );
 
             Directory.CreateDirectory(path);
@@ -339,7 +339,7 @@ public class NovaRed : Form
         };
 
         TXT(
-            "NOVA 4.0",
+            "NOVA 4.1",
             37,565,160,30,10,gray,true
         );
 
@@ -492,7 +492,7 @@ public class NovaRed : Form
         Controls.Add(ram);
 
         Button play = BTN(
-    "УСТАНОВИТЬ",
+    	"ИГРАТЬ — ДЕМО",
     380,420,450,62,red
 );
 
@@ -518,25 +518,16 @@ save.Click += delegate
 };
 
 Button install = BTN(
-    "Установка игры",
+    "Папка Minecraft",
     612,495,218,42,
     Color.FromArgb(35,23,26)
 );
 
 install.Click += delegate
 {
-    OpenStore();
-};
-
-Button updates = BTN(
-    "Обновления",
-    15,445,180,48,
-    panel
-);
-
-updates.Click += delegate
-{
-    string path = Path.Combine(root,"Updates");
+    string path = Path.Combine(
+        root,"Minecraft"
+    );
 
     Directory.CreateDirectory(path);
 
@@ -544,7 +535,35 @@ updates.Click += delegate
         "explorer.exe",
         "\"" + path + "\""
     );
+};
+Button updates = BTN(
+    "Обновления",
+    15,445,180,48,
+    panel
+);
 
+updates.Click += async delegate
+{
+    await NovaUpdater.CheckAsync(true);
+};
+
+Button serverButton = BTN(
+    "Серверы",
+    15,505,180,48,
+    panel
+);
+
+serverButton.Click += delegate
+{
+    using var window = new NovaServers(root);
+
+    window.ShowDialog(this);
+};
+
+Shown += async delegate
+{
+    await NovaUpdater.CheckAsync(false);
+};
     status.Text = "NOVA 3.0 — папка обновлений";
 };
 status = TXT(
@@ -584,28 +603,18 @@ async void LaunchMinecraft()
     string version = versions.Text;
     string loader = loaders.Text;
 
-    if (loader != "Vanilla" && loader != "Fabric")
+    int memory = ram.Value * 512;
+
+    if (loader != "Vanilla" &&
+        loader != "Fabric")
     {
         MessageBox.Show(
             "Пока доступны Vanilla и Fabric.",
-            "NOVA RED 4.0"
+            "NOVA RED 4.1"
         );
+
         return;
     }
-
-    DialogResult confirm = MessageBox.Show(
-        "Начать установку Minecraft?\n\n" +
-        "Версия: " + version +
-        "\nЗагрузчик: " + loader +
-        "\nОперативная память: " +
-        (ram.Value * 512) + " MB",
-        "NOVA RED 4.0",
-        MessageBoxButtons.YesNo,
-        MessageBoxIcon.Question
-    );
-
-    if (confirm != DialogResult.Yes)
-        return;
 
     installing = true;
 
@@ -615,72 +624,100 @@ async void LaunchMinecraft()
 
     try
     {
-        MinecraftEngine engine = new MinecraftEngine();
-
         status.ForeColor = Color.White;
-        status.Text = "Подготовка Minecraft...";
+
+        status.Text =
+            "Подготовка Minecraft " + version;
+
+        var game = new NovaGame();
 
         var progress = new Progress<string>(
             message =>
             {
                 if (!IsDisposed && installing)
+                {
                     status.Text = message;
+                }
             }
         );
 
-        string instance =
-            engine.CreateInstance(version, loader);
-
-        string fabric = "";
-
-        if (loader == "Fabric")
-        {
-            status.Text = "Поиск совместимого Fabric...";
-
-            fabric = await engine.PrepareFabricAsync(
+        using var process =
+            await game.StartDemoAsync(
                 version,
+                loader,
+                memory,
                 progress
             );
-        }
-
-        status.Text = "Загрузка игровых файлов...";
-
-        await engine.InstallVanillaAsync(
-            version,
-            progress
-        );
 
         status.ForeColor = Color.LightGreen;
 
-        status.Text = "Базовые файлы Minecraft установлены!";
+        status.Text = "Игровой процесс запущен";
 
-        MessageBox.Show(
-            "Установка завершена!\n\n" +
-            "Minecraft: " + version +
-            "\nЗагрузчик: " + loader +
-            (loader == "Fabric"
-                ? "\nПрофиль Fabric: " + fabric
-                : "") +
-            "\n\nПапка сборки:\n" + instance +
-            "\n\nЗапуск игры пока не подключён.",
-            "NOVA RED 4.0",
-            MessageBoxButtons.OK,
-            MessageBoxIcon.Information
-        );
+        WindowState =
+            FormWindowState.Minimized;
+
+        await process.WaitForExitAsync();
+
+        if (IsDisposed)
+            return;
+
+        WindowState =
+            FormWindowState.Normal;
+
+        Activate();
+
+        if (process.ExitCode == 0)
+        {
+            status.Text = "Игра закрыта";
+
+            status.ForeColor =
+                Color.LightGreen;
+        }
+        else
+        {
+            status.ForeColor =
+                Color.OrangeRed;
+
+            status.Text =
+                "Код завершения: " +
+                process.ExitCode;
+
+            MessageBox.Show(
+                "Minecraft завершился с ошибкой.\n\n" +
+                "Код: " + process.ExitCode +
+                "\n\nЖурнал находится здесь:\n" +
+                Path.Combine(
+                    root,"Logs","minecraft.log"
+                ),
+                "NOVA RED 4.1",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Warning
+            );
+        }
     }
     catch (Exception ex)
     {
-        status.ForeColor = Color.OrangeRed;
-        status.Text = "Ошибка установки";
+        if (!IsDisposed)
+        {
+            WindowState =
+                FormWindowState.Normal;
+
+            status.ForeColor =
+                Color.OrangeRed;
+
+            status.Text = "Ошибка запуска";
+        }
 
         try
         {
             Directory.CreateDirectory(
-                Path.Combine(root, "Logs")
+                Path.Combine(root,"Logs")
             );
 
             File.WriteAllText(
-                Path.Combine(root, "Logs", "error.txt"),
+                Path.Combine(
+                    root,"Logs","error.txt"
+                ),
                 ex.ToString()
             );
         }
@@ -690,7 +727,7 @@ async void LaunchMinecraft()
 
         MessageBox.Show(
             ex.Message,
-            "NOVA RED — Ошибка",
+            "NOVA RED — Ошибка запуска",
             MessageBoxButtons.OK,
             MessageBoxIcon.Error
         );
@@ -699,9 +736,12 @@ async void LaunchMinecraft()
     {
         installing = false;
 
-        versions.Enabled = true;
-        loaders.Enabled = true;
-        ram.Enabled = true;
+        if (!IsDisposed)
+        {
+            versions.Enabled = true;
+            loaders.Enabled = true;
+            ram.Enabled = true;
+        }
     }
 }
 void SaveProfile()
