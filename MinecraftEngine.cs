@@ -188,31 +188,50 @@ public sealed class MinecraftEngine
         );
     }
 
-    public async Task InstallVanillaAsync(
+    public Task InstallVanillaAsync(
         string version,
         IProgress<string> progress)
     {
         ValidateVersion(version);
 
+        string versionFolder =
+            Path.Combine(
+                GameDirectory,
+                "versions",
+                version
+            );
+
+        string jarFile =
+            Path.Combine(
+                versionFolder,
+                version + ".jar"
+            );
+
+        string jsonFile =
+            Path.Combine(
+                versionFolder,
+                version + ".json"
+            );
+
         progress?.Report(
-            "Подготовка Minecraft " + version
+            "Проверка файлов Minecraft..."
         );
 
-        MinecraftPath path =
-            new MinecraftPath(GameDirectory);
-
-        CMLauncher launcher =
-            new CMLauncher(path);
-
-        progress?.Report(
-            "Загрузка игровых файлов и библиотек..."
-        );
-
-        await launcher.InstallAsync(version);
+        if (!File.Exists(jarFile) ||
+            !File.Exists(jsonFile))
+        {
+            throw new FileNotFoundException(
+                "Файлы Minecraft для версии " +
+                version +
+                " не найдены в папке NOVA-RED."
+            );
+        }
 
         progress?.Report(
-            "Файлы Minecraft установлены."
+            "Файлы Minecraft уже установлены."
         );
+
+        return Task.CompletedTask;
     }
 
     public async Task<string> PrepareFabricAsync(
