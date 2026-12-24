@@ -26,9 +26,15 @@ public sealed class MinecraftEngine
             "NOVA-RED"
         );
 
-        GameDirectory = Path.Combine(Root, "Minecraft");
+        GameDirectory = Path.Combine(
+            Root,
+            "Minecraft"
+        );
 
-        InstancesDirectory = Path.Combine(Root, "Instances");
+        InstancesDirectory = Path.Combine(
+            Root,
+            "Instances"
+        );
 
         string[] folders =
         {
@@ -51,7 +57,9 @@ public sealed class MinecraftEngine
     private void ValidateVersion(string version)
     {
         if (string.IsNullOrWhiteSpace(version) ||
-            !Regex.IsMatch(version, @"^\d+(\.\d+){1,3}$"))
+            !Regex.IsMatch(
+                version,
+                @"^\d+(\.\d+){1,3}$"))
         {
             throw new ArgumentException(
                 "Некорректная версия Minecraft."
@@ -109,15 +117,18 @@ public sealed class MinecraftEngine
             "https://piston-meta.mojang.com/" +
             "mc/game/version_manifest_v2.json";
 
-        string json = await client.GetStringAsync(url);
+        string json =
+            await client.GetStringAsync(url);
 
         using JsonDocument document =
             JsonDocument.Parse(json);
 
-        List<string> result = new List<string>();
+        List<string> result =
+            new List<string>();
 
         foreach (var item in document.RootElement
-            .GetProperty("versions").EnumerateArray())
+            .GetProperty("versions")
+            .EnumerateArray())
         {
             string type =
                 item.GetProperty("type").GetString();
@@ -127,7 +138,9 @@ public sealed class MinecraftEngine
 
             if (type == "release" &&
                 id != null &&
-                Regex.IsMatch(id, @"^\d+(\.\d+){1,3}$"))
+                Regex.IsMatch(
+                    id,
+                    @"^\d+(\.\d+){1,3}$"))
             {
                 result.Add(id);
             }
@@ -143,9 +156,11 @@ public sealed class MinecraftEngine
 
         string url =
             "https://meta.fabricmc.net/" +
-            "v2/versions/loader/" + version;
+            "v2/versions/loader/" +
+            version;
 
-        string json = await client.GetStringAsync(url);
+        string json =
+            await client.GetStringAsync(url);
 
         using JsonDocument document =
             JsonDocument.Parse(json);
@@ -153,12 +168,15 @@ public sealed class MinecraftEngine
         foreach (var entry in document.RootElement
             .EnumerateArray())
         {
-            var loader = entry.GetProperty("loader");
+            var loader =
+                entry.GetProperty("loader");
 
-            if (loader.GetProperty("stable").GetBoolean())
+            if (loader.GetProperty("stable")
+                .GetBoolean())
             {
                 string fabric =
-                    loader.GetProperty("version").GetString();
+                    loader.GetProperty("version")
+                    .GetString();
 
                 if (!string.IsNullOrWhiteSpace(fabric))
                     return fabric;
@@ -180,9 +198,11 @@ public sealed class MinecraftEngine
             "Подготовка Minecraft " + version
         );
 
-        var path = new MinecraftPath(GameDirectory);
+        MinecraftPath path =
+            new MinecraftPath(GameDirectory);
 
-        var launcher = new MinecraftLauncher(path);
+        CMLauncher launcher =
+            new CMLauncher(path);
 
         progress?.Report(
             "Загрузка игровых файлов и библиотек..."
@@ -191,7 +211,7 @@ public sealed class MinecraftEngine
         await launcher.InstallAsync(version);
 
         progress?.Report(
-            "Файлы Minecraft установлены"
+            "Файлы Minecraft установлены."
         );
     }
 
@@ -218,21 +238,32 @@ public sealed class MinecraftEngine
             loaderVersion = fabric
         };
 
-        string json = JsonSerializer.Serialize(
-            settings,
-            new JsonSerializerOptions
-            {
-                WriteIndented = true
-            }
-        );
+        string json =
+            JsonSerializer.Serialize(
+                settings,
+                new JsonSerializerOptions
+                {
+                    WriteIndented = true
+                }
+            );
 
         await File.WriteAllTextAsync(
-            Path.Combine(instance, "instance.json"),
+            Path.Combine(
+                instance,
+                "instance.json"
+            ),
             json
         );
 
+        Directory.CreateDirectory(
+            Path.Combine(
+                GameDirectory,
+                "mods"
+            )
+        );
+
         progress?.Report(
-            "Профиль Fabric подготовлен"
+            "Профиль Fabric подготовлен."
         );
 
         return fabric;
