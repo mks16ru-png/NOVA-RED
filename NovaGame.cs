@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using System.Text.RegularExpressions;
 
 using CmlLib.Core;
+using CmlLib.Core.Auth;
 
 public sealed class NovaGame
 {
@@ -165,13 +166,21 @@ public sealed class NovaGame
         CMLauncher launcher =
             new CMLauncher(path);
 
-        MLaunchOption options =
-            new MLaunchOption
-            {
-                MaximumRamMb = memory,
-                MinimumRamMb = 1024
-            };
+      MSession localSession =
+    new MSession
+    {
+        Username = "Player",
+        UUID = Guid.NewGuid().ToString(),
+        AccessToken = "0"
+    };
 
+MLaunchOption options =
+    new MLaunchOption
+    {
+        MaximumRamMb = memory,
+        MinimumRamMb = 1024,
+        Session = localSession
+    };
         progress?.Report(
             "Создание игрового процесса..."
         );
