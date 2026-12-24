@@ -6,7 +6,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>NOVA-RED</AssemblyName>
     <RootNamespace>NovaRedLauncher</RootNamespace>
-    <Version>4.0.0</Version>
+    <Version>4.1.0</Version>
     <Product>NOVA RED Launcher</Product>
     <Company>NOVA RED</Company>
     <ImplicitUsings>disable</ImplicitUsings>
